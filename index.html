@@ -565,6 +565,8 @@ html.high-contrast #slide-body .iv{
         <button type="button" id="btn-guide" title="دليل الاستخدام" aria-label="فتح دليل استخدام الموقع" aria-haspopup="dialog" onclick="document.getElementById('guide-dlg').showModal()" class="flex p-2 rounded-xl border hc-subtle hover:opacity-85 transition items-center gap-1 text-xs font-bold"><span aria-hidden="true">📘</span><span class="hidden sm:inline">الدليل</span></button>
         <button type="button" id="btn-code" title="الكود البرمجي" aria-label="عرض الكود البرمجي للموقع وتنزيله وتعديله" class="flex p-2 rounded-xl border hc-subtle hover:opacity-85 transition items-center gap-1 text-xs font-bold"><span aria-hidden="true" dir="ltr">&lt;/&gt;</span><span class="hidden sm:inline">الكود</span></button>
 
+        <button type="button" id="btn-rate" aria-haspopup="dialog" aria-label="قيّم الموقع وأرسل مقترحاتك" title="قيّم الموقع" class="flex p-2 rounded-xl border hc-subtle hover:opacity-85 transition items-center gap-1 text-xs font-bold"><span aria-hidden="true" style="color:#d97706;font-size:1rem;line-height:1">★</span><span>قيّمنا</span></button>
+
         <!-- وضع ملء الشاشة -->
         <button onclick="toggleFullscreen()" id="btn-fullscreen"
                 aria-label="تبديل وضع ملء الشاشة" title="ملء الشاشة"
@@ -3244,6 +3246,64 @@ html.high-contrast .dict-note .dn-x{background:#fde047;color:#000}
   $('code-actions').addEventListener('click', e => { const f = acts[e.target.dataset.act]; if (f) f(); });
   dlg.addEventListener('keydown', e => e.stopPropagation());
   $('btn-code').addEventListener('click', () => requireBoardPass(open));
+})();
+</script>
+<style>
+#rate-dlg{width:min(480px,94vw);max-height:90vh;padding:20px;border:2px solid var(--border-color);border-radius:16px;background:var(--bg-surface);color:var(--text-primary)}
+#rate-dlg::backdrop{background:rgba(0,0,0,.55)}
+#rate-dlg fieldset{border:0;padding:0;margin:12px 0}
+#rate-stars{display:flex;gap:4px;justify-content:center}
+#rate-stars label{cursor:pointer;font-size:2.6rem;line-height:1;padding:2px 4px;border-radius:8px;color:#d97706}
+#rate-stars input{position:absolute;opacity:0;width:1px;height:1px}
+#rate-stars input:focus-visible+span{outline:3px solid var(--focus-ring)}
+#rate-text{width:100%;min-height:110px;margin-top:6px;padding:10px;border:2px solid var(--border-color);border-radius:10px;background:var(--bg-subtle);color:var(--text-primary)}
+#rate-dlg button{padding:8px 18px;border-radius:10px;border:2px solid var(--accent-primary);font-weight:800;cursor:pointer}
+</style>
+<dialog id="rate-dlg" dir="rtl" aria-labelledby="rate-title">
+  <form id="rate-form" novalidate>
+    <h2 id="rate-title" style="font-size:1.25rem;font-weight:800">قيّم الموقع</h2>
+    <fieldset><legend>تقييمك من 1 إلى 5 نجوم</legend><div id="rate-stars"></div></fieldset>
+    <label for="rate-text">مقترحاتك للتعديل (اختياري)</label>
+    <textarea id="rate-text" maxlength="1500"></textarea>
+    <p id="rate-status" role="status" style="min-height:1.5em;margin:8px 0;font-weight:700"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="submit" id="rate-send" style="background:var(--accent-primary);color:var(--bg-surface)">إرسال التقييم</button>
+      <button type="button" id="rate-copy" hidden>نسخ التقييم</button>
+      <button type="button" id="rate-close">إغلاق</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(function(){
+  /* ضع هنا رابط استقبال التقييمات (مثل رابط Formspree) */
+  var FEEDBACK_URL = '';
+  var $ = function(id){ return document.getElementById(id); };
+  var dlg=$('rate-dlg'), stars=$('rate-stars'), text=$('rate-text'), status=$('rate-status'), send=$('rate-send'), copy=$('rate-copy');
+  var value=0, last='';
+  for(var i=1;i<=5;i++){
+    stars.insertAdjacentHTML('beforeend','<label><input type="radio" name="rate" value="'+i+'" aria-label="'+i+' من 5"><span aria-hidden="true">☆</span></label>');
+  }
+  function paint(){ stars.querySelectorAll('span').forEach(function(s,i){ s.textContent = i<value ? '★' : '☆'; }); }
+  stars.addEventListener('change',function(e){ value=+e.target.value; paint(); status.textContent='اخترت '+value+' من 5'; });
+  dlg.addEventListener('keydown',function(e){ e.stopPropagation(); });
+  $('btn-rate').addEventListener('click',function(){ status.textContent=''; copy.hidden=true; dlg.showModal(); });
+  $('rate-close').addEventListener('click',function(){ dlg.close(); });
+  function reset(){ $('rate-form').reset(); value=0; paint(); }
+  $('rate-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!value){ status.textContent='اختر عدد النجوم أولاً.'; return; }
+    var data={rating:value, comment:text.value.trim(), date:new Date().toISOString()};
+    last='التقييم: '+value+' من 5\nالمقترحات: '+(data.comment||'لا يوجد');
+    function fail(msg){ status.textContent=msg; copy.hidden=false; send.disabled=false; }
+    if(!FEEDBACK_URL){ fail('لم يُرسل التقييم: الإرسال غير مفعّل بعد. انسخه وأرسله لصاحب الموقع.'); return; }
+    send.disabled=true; status.textContent='جارٍ الإرسال…';
+    fetch(FEEDBACK_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)})
+      .then(function(r){ if(!r.ok) throw 0; status.textContent='شكراً لك، وصل تقييمك.'; reset(); send.disabled=false; })
+      .catch(function(){ fail('تعذّر الإرسال. تحقق من الاتصال وحاول مرة أخرى.'); });
+  });
+  copy.addEventListener('click',function(){
+    navigator.clipboard.writeText(last).then(function(){ status.textContent='نُسخ التقييم.'; },function(){ text.value=last; text.select(); status.textContent='حدّد النص وانسخه يدوياً.'; });
+  });
 })();
 </script>
 </body>
