@@ -3275,8 +3275,9 @@ html.high-contrast .dict-note .dn-x{background:#fde047;color:#000}
 </dialog>
 <script>
 (function(){
-  /* ضع هنا رابط استقبال التقييمات (مثل رابط Formspree) */
-  var FEEDBACK_URL = '';
+  /* استقبال التقييمات عبر Web3Forms (المفتاح مخصص للاستخدام داخل الصفحة) */
+  var ACCESS_KEY = '4aea3ef6-58bf-4775-a25d-c99767280aa6';
+  var FEEDBACK_URL = 'https://api.web3forms.com/submit';
   var $ = function(id){ return document.getElementById(id); };
   var dlg=$('rate-dlg'), stars=$('rate-stars'), text=$('rate-text'), status=$('rate-status'), send=$('rate-send'), copy=$('rate-copy');
   var value=0, last='';
@@ -3295,10 +3296,10 @@ html.high-contrast .dict-note .dn-x{background:#fde047;color:#000}
     var data={rating:value, comment:text.value.trim(), date:new Date().toISOString()};
     last='التقييم: '+value+' من 5\nالمقترحات: '+(data.comment||'لا يوجد');
     function fail(msg){ status.textContent=msg; copy.hidden=false; send.disabled=false; }
-    if(!FEEDBACK_URL){ fail('لم يُرسل التقييم: الإرسال غير مفعّل بعد. انسخه وأرسله لصاحب الموقع.'); return; }
     send.disabled=true; status.textContent='جارٍ الإرسال…';
-    fetch(FEEDBACK_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)})
-      .then(function(r){ if(!r.ok) throw 0; status.textContent='شكراً لك، وصل تقييمك.'; reset(); send.disabled=false; })
+    fetch(FEEDBACK_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({access_key:ACCESS_KEY, subject:'تقييم جديد للموقع: '+data.rating+' من 5', 'التقييم':data.rating+' من 5', 'المقترحات':data.comment||'لا يوجد', 'التاريخ':data.date})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(!j.success) throw 0; status.textContent='شكراً لك، وصل تقييمك.'; reset(); send.disabled=false; })
       .catch(function(){ fail('تعذّر الإرسال. تحقق من الاتصال وحاول مرة أخرى.'); });
   });
   copy.addEventListener('click',function(){
